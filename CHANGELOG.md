@@ -2,6 +2,15 @@
 
 Changes to the TypeScript SDK, the Python SDK and the MCP server. The full notes of each version are on the [Releases page](https://github.com/pokewallet-lab/pokewallet-sdk/releases).
 
+## Unreleased
+
+Requires the API release that serves `/cards?ids=`; against an older API the call fails.
+
+- Several cards in one request: every world has `cards(ids)` (TypeScript), returning the cards in the order asked plus `notFound`, `invalid` (with `didYouMean`), `failed`, `cost` and `maxBatch`. Each card is the same as `card(id)`. It costs one request per card returned. The SDK drops duplicates and refuses an empty list or more than 100 ids before sending; lower plans get 400 from the API with their limit. A batch that does not fit in the remaining quota throws `RateLimitError` and runs nothing.
+- The hosted MCP server: new `get_cards` tool (several cards of one game in one call, same summaries as `search_cards`). When the batch does not fit in the quota, the tool error says how many requests are left.
+- OpenAPI: `GET` and `POST` on `/cards`, `/op/cards` and `/{game}/cards`, the `X-Request-Cost` header, the batch 400 (`max_batch`) and 429 (`cost_required`, `remaining`). 429 answers no longer consume quota.
+- Not yet in the Python SDK.
+
 ## 0.1.9
 
 Requires the API release that serves `lang`; against an older API nothing is translated.

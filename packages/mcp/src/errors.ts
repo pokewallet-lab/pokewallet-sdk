@@ -49,6 +49,15 @@ export function toolError(e: unknown): ToolResult {
   if (e instanceof FeatureNotEnabledError) return fail(`${e.message}${e.contactUrl ? ` — ${e.contactUrl}` : ''}`)
   if (e instanceof AuthError) return fail(`The PokeWallet API rejected the key: ${e.message}`)
   if (e instanceof RateLimitError) {
+    // get_cards: the batch did not fit in what is left of the quota. Nothing ran; fewer ids can pass now.
+    const batch = e.body as { cost_required?: unknown; remaining?: { hourly?: unknown; daily?: unknown } } | undefined
+    if (typeof batch?.cost_required === 'number') {
+      const left = [batch.remaining?.hourly, batch.remaining?.daily].filter((v): v is number => typeof v === 'number')
+      const n = left.length ? Math.min(...left) : undefined
+      return fail(
+        `This batch needs ${batch.cost_required} requests of your quota${n === undefined ? '' : ` and ${n} are left`}: nothing was charged. Send fewer ids${n ? ` (at most ${n})` : ''} or wait for the window to reset.`,
+      )
+    }
     const h = e.limits.hourly
     const d = e.limits.daily
     const left = [h && `hourly ${h.remaining}/${h.limit} left`, d && `daily ${d.remaining}/${d.limit} left`].filter(Boolean).join(', ')

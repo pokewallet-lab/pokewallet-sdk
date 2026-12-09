@@ -2,6 +2,7 @@ import { ambiguousSetError, isDisambiguation } from '../error-map.js'
 import type { HttpClient } from '../http.js'
 import { arr, num, rec } from '../normalize/common.js'
 import { normalizeCard } from '../normalize/card.js'
+import { normalizeCards } from '../normalize/batch.js'
 import {
   normalizeCompletionValue,
   normalizeSetPrices,
@@ -14,6 +15,7 @@ import { makePage, paginate } from '../pagination.js'
 import type {
   Card,
   CardOptions,
+  CardsResult,
   CompletionValue,
   PricesOptions,
   SearchOptions,
@@ -29,7 +31,7 @@ import type {
   TrendingOptions,
   TrendingSet,
 } from '../types.js'
-import { checkLang, checkLimit, checkPage, checkPeriod, checkText, checkVariant, rejectLang, seg } from '../validation.js'
+import { checkIds, checkLang, checkLimit, checkPage, checkPeriod, checkText, checkVariant, rejectLang, seg } from '../validation.js'
 import { LIMITS, type World } from './world.js'
 
 export interface CardWorldConfig {
@@ -80,6 +82,12 @@ export class CardWorld implements World {
 
   async card(id: string, options: CardOptions = {}): Promise<Card> {
     return normalizeCard(await this.http.get(this.path(`/cards/${seg(id)}`), { lang: this.lang(options.lang) }))
+  }
+
+  async cards(ids: readonly string[], options: CardOptions = {}): Promise<CardsResult> {
+    // GET with the ids in the URL: 100 ids are about 10 KB, well under the URL limit.
+    const body = await this.http.get(this.path('/cards'), { ids: checkIds(ids).join(','), lang: this.lang(options.lang) })
+    return normalizeCards(body, (c) => normalizeCard(c))
   }
 
   async sets(options: { language?: string } = {}): Promise<SetSummary[]> {

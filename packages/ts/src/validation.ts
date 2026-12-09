@@ -36,6 +36,18 @@ export function checkText(name: string, value: string, min = 1): string {
   return value.trim()
 }
 
+/** Most ids the API accepts in one multi-card request (Ultra, Business, trial); lower plans get 400. */
+export const MAX_BATCH = 100
+
+/** Ids for `cards()`: non-empty strings, duplicates dropped (the API counts and returns them once). */
+export function checkIds(ids: readonly string[]): string[] {
+  if (!Array.isArray(ids)) throw new ValidationError('ids must be an array of card ids')
+  const unique = [...new Set(ids.map((id) => (typeof id === 'string' ? id.trim() : '')).filter((id) => id !== ''))]
+  if (unique.length === 0) throw new ValidationError('ids must contain at least one card id')
+  if (unique.length > MAX_BATCH) throw new ValidationError(`at most ${MAX_BATCH} ids per request (got ${unique.length}); split them`)
+  return unique
+}
+
 /** Path segment for a user-supplied id or set code. */
 export function seg(value: string): string {
   return encodeURIComponent(checkText('id', value))

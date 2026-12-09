@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PokeWallet } from '../../src/client.js'
 import {
   AmbiguousSetError,
+  RateLimitError,
   ValidationError,
 } from '../../src/errors.js'
 import { fixture } from './fixtures.js'
@@ -428,5 +429,64 @@ describe('card languages (lang)', () => {
     expect(pw.imageUrl('/images/pk_abc')).toBe(`${API}/images/pk_abc`)
     expect(() => pw.imageUrl('/cards/pk_abc')).toThrow(ValidationError)
     expect(() => pw.imageUrl('//evil.example/images/x')).toThrow(ValidationError)
+  })
+})
+
+describe('several cards in one request (cards)', () => {
+  const API = 'https://api.pokewallet.io'
+  const batch = (data: unknown[], extra: Record<string, unknown> = {}) => ({
+    success: true,
+    data,
+    not_found: ['pk_missing'],
+    invalid: [{ id: 'op_x', error: 'Invalid card id', did_you_mean: '/op/cards/op_x' }],
+    failed: [],
+    meta: { requested: 3, returned: data.length, cost: data.length, max_batch: 100 },
+    ...extra,
+  })
+
+  it('sends the ids once, comma-separated, with lang, and normalizes every card like card()', async () => {
+    const single = await sdk([{ body: fixture('pokemon-card') }]).pw.pokemon.card('pk_x')
+    const { pw, calls } = sdk([{ body: batch([fixture('pokemon-card')]) }])
+    const res = await pw.pokemon.cards(['pk_x', ' pk_x ', 'pk_missing', 'op_x', ''], { lang: 'IT' })
+    expect(calls[0]!.url).toBe(`${API}/cards?ids=pk_x%2Cpk_missing%2Cop_x&lang=it`)
+    expect(res.cards).toEqual([single])
+    expect(res).toMatchObject({
+      notFound: ['pk_missing'],
+      invalid: [{ id: 'op_x', error: 'Invalid card id', didYouMean: '/op/cards/op_x' }],
+      failed: [],
+      cost: 1,
+      maxBatch: 100,
+    })
+  })
+
+  it('routes One Piece and the games to their own /cards, and normalizes their cards', async () => {
+    const op = sdk([{ body: batch([fixture('op-card')]) }])
+    const r = await op.pw.onepiece.cards(['op_abc'])
+    expect(op.calls[0]!.url).toBe(`${API}/op/cards?ids=op_abc`)
+    expect(r.cards[0]).toMatchObject({ number: 'OP01-001', setCode: 'OP01' })
+    const g = sdk([{ body: batch([]) }])
+    await g.pw.game('mtg').cards(['mtg_abc', 'mtg_def'])
+    expect(g.calls[0]!.url).toBe(`${API}/mtg/cards?ids=mtg_abc%2Cmtg_def`)
+  })
+
+  it('refuses empty lists, more than 100 ids and lang outside Pokémon before any request', async () => {
+    const { pw, calls } = sdk([{ body: batch([]) }])
+    expect(await fail(pw.pokemon.cards([]))).toBeInstanceOf(ValidationError)
+    expect(await fail(pw.pokemon.cards(['', '  ']))).toBeInstanceOf(ValidationError)
+    expect(await fail(pw.pokemon.cards(Array.from({ length: 101 }, (_, i) => `pk_${i}`)))).toBeInstanceOf(ValidationError)
+    expect(await fail(pw.onepiece.cards(['op_a'], { lang: 'it' }))).toBeInstanceOf(ValidationError)
+    expect(await fail(pw.game('mtg').cards(['mtg_a'], { lang: 'it' }))).toBeInstanceOf(ValidationError)
+    expect(calls).toHaveLength(0)
+    await pw.pokemon.cards(Array.from({ length: 100 }, (_, i) => `pk_${i}`).concat('pk_0'))
+    expect(calls).toHaveLength(1)
+  })
+
+  it('turns the batch 429 into RateLimitError with the API message, without retrying', async () => {
+    const body = { error: 'Rate limit exceeded', message: 'This batch needs 40 requests of your quota; you have 12 left.', cost_required: 40, remaining: { hourly: 12, daily: 400 } }
+    const { pw, calls } = sdk([{ status: 429, body }])
+    const err = await fail(pw.pokemon.cards(['pk_a', 'pk_b']))
+    expect(err).toBeInstanceOf(RateLimitError)
+    expect(err.message).toContain('needs 40 requests')
+    expect(calls).toHaveLength(1)
   })
 })

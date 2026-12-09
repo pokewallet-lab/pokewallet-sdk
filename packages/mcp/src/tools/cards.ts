@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { guarded, ok } from '../errors.js'
-import { cardDetail, cardSummary } from '../shape.js'
+import { cardDetail, cardSummary, prune } from '../shape.js'
 import { gameParam, langParam, worldFor } from '../worlds.js'
 import { COST, LANG_NOTE, READ_ONLY, type Deps } from './common.js'
 
@@ -70,6 +70,34 @@ export function registerCardTools({ server, pw }: Deps): void {
       guarded(async () => {
         const card = game === 'pokemon' ? await pw.pokemon.card(id, { setCode, lang }) : await worldFor(pw, game).card(id, { lang })
         return ok(cardDetail(card))
+      }),
+  )
+
+  server.registerTool(
+    'get_cards',
+    {
+      title: 'Get several cards',
+      description: `Several cards of one game in a single call, by id (from search_cards, get_set or top_cards): name, set, number, rarity and prices per finish for each, in the order given. Use it instead of many get_card calls; use get_card for a card's text and details. Ids that match no card or belong to another game are listed apart. ${LANG_NOTE} Costs one request of your own PokeWallet quota per card returned (ids not found are free), and the whole batch must fit in what is left of your quota. At most 100 ids, fewer on lower plans (free 25, pro 50).`,
+      inputSchema: z.object({
+        ids: z.array(z.string().min(1)).min(1).max(100).describe('Card ids as returned by search_cards or get_set (pk_…, op_…, mtg_…, or 64-character hex ids), all of the same game.'),
+        game: gameParam,
+        lang: langParam,
+      }),
+      annotations: READ_ONLY,
+    },
+    ({ ids, game, lang }) =>
+      guarded(async () => {
+        const res = await worldFor(pw, game).cards(ids, { lang })
+        return ok(
+          prune({
+            game,
+            cost: res.cost,
+            cards: res.cards.map(cardSummary),
+            notFound: res.notFound.length ? res.notFound : undefined,
+            invalid: res.invalid.length ? res.invalid.map((x) => prune({ id: x.id, error: x.error, tryRoute: x.didYouMean ?? undefined })) : undefined,
+            failed: res.failed.length ? { ids: res.failed.map((x) => x.id), note: 'Temporarily unavailable: retry these ids.' } : undefined,
+          }),
+        )
       }),
   )
 }

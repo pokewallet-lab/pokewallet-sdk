@@ -2,6 +2,7 @@ import { ValidationError } from '../errors.js'
 import type { HttpClient } from '../http.js'
 import { arr, num, rec } from '../normalize/common.js'
 import { normalizeOpCard } from '../normalize/card.js'
+import { normalizeCards } from '../normalize/batch.js'
 import {
   normalizeCompletionValue,
   normalizeSetPrices,
@@ -14,6 +15,7 @@ import { makePage, paginate } from '../pagination.js'
 import type {
   Card,
   CardOptions,
+  CardsResult,
   CompletionValue,
   PricesOptions,
   SearchOptions,
@@ -29,7 +31,7 @@ import type {
   TrendingOptions,
   TrendingSet,
 } from '../types.js'
-import { checkLimit, checkPage, checkPeriod, checkText, checkVariant, rejectLang, seg } from '../validation.js'
+import { checkIds, checkLimit, checkPage, checkPeriod, checkText, checkVariant, rejectLang, seg } from '../validation.js'
 import { LIMITS, type World } from './world.js'
 
 const NUMERIC_ID = /^-?\d+$/
@@ -63,6 +65,12 @@ export class OnePieceWorld implements World {
   async card(id: string, options: CardOptions = {}): Promise<Card> {
     rejectLang(options.lang)
     return normalizeOpCard(await this.http.get(`/op/cards/${seg(id)}`))
+  }
+
+  async cards(ids: readonly string[], options: CardOptions = {}): Promise<CardsResult> {
+    rejectLang(options.lang)
+    const body = await this.http.get('/op/cards', { ids: checkIds(ids).join(',') })
+    return normalizeCards(body, (c) => normalizeOpCard(c))
   }
 
   async sets(options: { language?: string } = {}): Promise<SetSummary[]> {

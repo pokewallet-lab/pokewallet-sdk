@@ -103,10 +103,10 @@ live('MCP over Streamable HTTP against the production API', () => {
     await client?.close()
   })
 
-  it('lists exactly the ten read-only tools', async () => {
+  it('lists exactly the eleven read-only tools', async () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['get_card', 'get_price_history', 'get_set', 'list_games', 'list_sets', 'search_cards', 'set_completion_value', 'set_statistics', 'top_cards', 'trending_sets'].sort(),
+      ['get_card', 'get_cards', 'get_price_history', 'get_set', 'list_games', 'list_sets', 'search_cards', 'set_completion_value', 'set_statistics', 'top_cards', 'trending_sets'].sort(),
     )
     for (const t of tools) {
       expect(t.annotations?.readOnlyHint).toBe(true)
@@ -144,6 +144,17 @@ live('MCP over Streamable HTTP against the production API', () => {
     expect(sets.matching).toBeGreaterThan(0)
     expect(sets.sets.length).toBeLessThanOrEqual(5)
     expect(sets.sets.every((s: { name: string }) => /plasma/i.test(s.name))).toBe(true)
+  })
+
+  // Needs the API release that serves /cards?ids= (multi-card requests).
+  it('get_cards: several cards in one call, same summaries as search_cards', async () => {
+    const found = (await call(client, 'search_cards', { query: 'pikachu', limit: 3 })).json()
+    const ids = found.results.map((r: { id: string }) => r.id)
+    const r = (await call(client, 'get_cards', { ids: [...ids, 'not-a-card'] })).json()
+    expect(r.cards.map((c: { id: string }) => c.id)).toEqual(ids)
+    expect(r.cost).toBe(ids.length)
+    expect(r.invalid).toEqual([expect.objectContaining({ id: 'not-a-card' })])
+    expect(JSON.stringify(r)).not.toMatch(/product_id|encrypted_id|public_url/)
   })
 
   it('no internal field is ever returned by a tool', async () => {

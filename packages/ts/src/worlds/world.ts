@@ -1,6 +1,7 @@
 import type {
   Card,
   CardOptions,
+  CardsResult,
   CompletionValue,
   PricesOptions,
   SearchOptions,
@@ -33,6 +34,12 @@ export interface World {
   searchAll(q: string, options?: { limit?: number; lang?: string; maxItems?: number }): AsyncGenerator<Card, void, undefined>
   /** Card by id (`pk_…`, `op_…`, `<code>_…`, or a 64-hex CardMarket id). */
   card(id: string, options?: CardOptions): Promise<Card>
+  /**
+   * Several cards in one request, each the same as `card(id)`. Costs one request of quota per card
+   * returned; ids not found or not valid are free. At most 100 ids (fewer on lower plans: the API answers
+   * 400 with the limit). A batch that does not fit in the remaining quota throws `RateLimitError` and runs nothing.
+   */
+  cards(ids: readonly string[], options?: CardOptions): Promise<CardsResult>
   /** All sets of the world. The API does not paginate this list. */
   sets(options?: { language?: string }): Promise<SetSummary[]>
   /** One page of a set's cards. `code` is a set code or a numeric set id. */
