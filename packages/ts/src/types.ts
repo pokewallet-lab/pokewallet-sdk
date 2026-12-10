@@ -217,17 +217,17 @@ export type CardOptions = { lang?: string }
 
 /**
  * Several cards in one request (`cards(ids)`). `cards` keeps the requested order, duplicates once.
- * Only `cards` costs quota (one request per card); the other lists are free.
+ * Cards and `notFound` ids cost one request each; `invalid` and `failed` are free.
  */
 export interface CardsResult {
   cards: Card[]
-  /** Valid ids that match no card. */
+  /** Valid ids that match no card (charged, like a single card that is not found). */
   notFound: string[]
   /** Ids that are not card ids of this game; `didYouMean` is the route of the game they belong to. */
   invalid: { id: string; error: string; didYouMean: string | null }[]
   /** Cards that could not be loaded right now: retry them. */
   failed: { id: string; error: string }[]
-  /** Quota used: one per card returned. */
+  /** Quota used: one per card returned and per id not found. */
   cost: number
   /** Most ids this account can send in one request (25 free, 50 pro, 100 ultra/business/trial). */
   maxBatch: number | null

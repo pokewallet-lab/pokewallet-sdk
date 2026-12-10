@@ -36,7 +36,7 @@ export interface World {
   card(id: string, options?: CardOptions): Promise<Card>
   /**
    * Several cards in one request, each the same as `card(id)`. Costs one request of quota per card
-   * returned; ids not found or not valid are free. At most 100 ids (fewer on lower plans: the API answers
+   * returned and per id not found (like `card(id)` answering 404); ids not valid are free. At most 100 ids (fewer on lower plans: the API answers
    * 400 with the limit). A batch that does not fit in the remaining quota throws `RateLimitError` and runs nothing.
    */
   cards(ids: readonly string[], options?: CardOptions): Promise<CardsResult>

@@ -26,7 +26,7 @@ info:
     Rate limits per hour/day: free 100/1,000, coffee 1,000/10,000, pro 5,000/50,000,
     ultra 7,000/70,000, business 50,000/500,000. 4xx responses consume quota, 5xx and 429 do not.
     The multi-card routes (`/cards`, `/op/cards`, `/{game}/cards` with `?ids=` or a POST body) cost one
-    request per card returned.
+    request per card returned and per id not found.
   license:
     name: Proprietary
 servers:
@@ -289,8 +289,9 @@ paths:
         of this game to `invalid` (with `did_you_mean` when the id belongs to another game), cards that could
         not be loaded right now to `failed`. `lang` can be in the URL or in the body; the same parameter in both with different values is 400.
 
-        **Cost:** one request of quota per card returned (`meta.cost`, `X-Request-Cost`); `not_found`,
-        `invalid` and `failed` are not charged. The whole batch must fit in the remaining hourly and daily
+        **Cost:** one request of quota per card returned and per id in `not_found`, as a single card that is
+        not found (`meta.cost`, `X-Request-Cost`); `invalid` and `failed` are not charged. The same card
+        written with different capitals counts once, and comes back with its canonical id. The whole batch must fit in the remaining hourly and daily
         quota, otherwise nothing runs and the answer is 429 with `cost_required` and `remaining`.
         `HEAD` runs nothing and costs 0.
       parameters:
@@ -557,8 +558,9 @@ paths:
         of this game to `invalid` (with `did_you_mean` when the id belongs to another game), cards that could
         not be loaded right now to `failed`. `lang` is ignored, as on the single-card route.
 
-        **Cost:** one request of quota per card returned (`meta.cost`, `X-Request-Cost`); `not_found`,
-        `invalid` and `failed` are not charged. The whole batch must fit in the remaining hourly and daily
+        **Cost:** one request of quota per card returned and per id in `not_found`, as a single card that is
+        not found (`meta.cost`, `X-Request-Cost`); `invalid` and `failed` are not charged. The same card
+        written with different capitals counts once, and comes back with its canonical id. The whole batch must fit in the remaining hourly and daily
         quota, otherwise nothing runs and the answer is 429 with `cost_required` and `remaining`.
         `HEAD` runs nothing and costs 0.
       parameters:
@@ -855,8 +857,9 @@ paths:
         of this game to `invalid` (with `did_you_mean` when the id belongs to another game), cards that could
         not be loaded right now to `failed`. `lang` is ignored, as on the single-card route.
 
-        **Cost:** one request of quota per card returned (`meta.cost`, `X-Request-Cost`); `not_found`,
-        `invalid` and `failed` are not charged. The whole batch must fit in the remaining hourly and daily
+        **Cost:** one request of quota per card returned and per id in `not_found`, as a single card that is
+        not found (`meta.cost`, `X-Request-Cost`); `invalid` and `failed` are not charged. The same card
+        written with different capitals counts once, and comes back with its canonical id. The whole batch must fit in the remaining hourly and daily
         quota, otherwise nothing runs and the answer is 429 with `cost_required` and `remaining`.
         `HEAD` runs nothing and costs 0.
       parameters:
@@ -974,7 +977,7 @@ components:
     RateLimitLimitDay: { description: Requests allowed per day, schema: { type: integer } }
     RateLimitRemainingDay: { description: Requests left today, schema: { type: integer } }
     RequestCost:
-      description: Quota units this request used. Multi-card routes only (one per card returned).
+      description: Quota units this request used. Multi-card routes only (one per card returned and per id not found).
       schema: { type: integer }
     RetryAfter:
       description: Seconds to wait. Present only on 503 (values 5 or 3600), never on 429.
@@ -1173,7 +1176,7 @@ components:
       properties:
         success: { type: boolean }
         data: { type: array, items: { $ref: '#/components/schemas/Card' } }
-        not_found: { type: array, items: { type: string }, description: Ids that match no card (not charged). }
+        not_found: { type: array, items: { type: string }, description: 'Ids that match no card. Charged, like a single card that is not found.' }
         invalid: { type: array, items: { $ref: '#/components/schemas/BatchInvalid' } }
         failed: { type: array, items: { $ref: '#/components/schemas/BatchFailed' } }
         meta: { $ref: '#/components/schemas/BatchMeta' }
@@ -1183,7 +1186,7 @@ components:
       properties:
         success: { type: boolean }
         data: { type: array, items: { $ref: '#/components/schemas/OpCardDetail' } }
-        not_found: { type: array, items: { type: string }, description: Ids that match no card (not charged). }
+        not_found: { type: array, items: { type: string }, description: 'Ids that match no card. Charged, like a single card that is not found.' }
         invalid: { type: array, items: { $ref: '#/components/schemas/BatchInvalid' } }
         failed: { type: array, items: { $ref: '#/components/schemas/BatchFailed' } }
         meta: { $ref: '#/components/schemas/BatchMeta' }
@@ -1207,8 +1210,8 @@ components:
       required: [requested, returned, cost, max_batch]
       properties:
         requested: { type: integer, description: Distinct ids received. }
-        returned: { type: integer, description: Cards in `data`. }
-        cost: { type: integer, description: Quota units used, one per card returned. }
+        returned: { type: integer, description: 'Cards in `data`. The cost can be higher: ids not found are charged too.' }
+        cost: { type: integer, description: Quota units used, one per card returned and per id not found. }
         max_batch: { type: integer, description: Most ids this account can send in one request. }
 
     HealthCheck:

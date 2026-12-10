@@ -77,7 +77,7 @@ export function registerCardTools({ server, pw }: Deps): void {
     'get_cards',
     {
       title: 'Get several cards',
-      description: `Several cards of one game in a single call, by id (from search_cards, get_set or top_cards): name, set, number, rarity and prices per finish for each, in the order given. Use it instead of many get_card calls; use get_card for a card's text and details. Ids that match no card or belong to another game are listed apart. ${LANG_NOTE} Costs one request of your own PokeWallet quota per card returned (ids not found are free), and the whole batch must fit in what is left of your quota. At most 100 ids, fewer on lower plans (free 25, pro 50).`,
+      description: `Several cards of one game in a single call, by id (from search_cards, get_set or top_cards): name, set, number, rarity and prices per finish for each, in the order given. Use it instead of many get_card calls; use get_card for a card's text and details. Ids that match no card or belong to another game are listed apart. ${LANG_NOTE} Costs one request of your own PokeWallet quota per card returned and per id not found (ids that are not card ids of this game are free), and the whole batch must fit in what is left of your quota. At most 100 ids, fewer on lower plans (free 25, pro 50).`,
       inputSchema: z.object({
         ids: z.array(z.string().min(1)).min(1).max(100).describe('Card ids as returned by search_cards or get_set (pk_…, op_…, mtg_…, or 64-character hex ids), all of the same game.'),
         game: gameParam,
