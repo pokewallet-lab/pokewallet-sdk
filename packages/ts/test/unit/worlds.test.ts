@@ -459,6 +459,14 @@ describe('several cards in one request (cards)', () => {
     })
   })
 
+  it('exposes aliases from the API (id sent → id of the card returned)', async () => {
+    const { pw } = sdk([{ body: batch([fixture('pokemon-card')], { aliases: { PK_X: 'pk_x', bad: 5 } }) }])
+    const res = await pw.pokemon.cards(['PK_X'])
+    expect(res.aliases).toEqual({ PK_X: 'pk_x' })
+    const none = await sdk([{ body: batch([]) }]).pw.pokemon.cards(['pk_x'])
+    expect(none.aliases).toEqual({})
+  })
+
   it('routes One Piece and the games to their own /cards, and normalizes their cards', async () => {
     const op = sdk([{ body: batch([fixture('op-card')]) }])
     const r = await op.pw.onepiece.cards(['op_abc'])

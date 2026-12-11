@@ -93,6 +93,8 @@ export function registerCardTools({ server, pw }: Deps): void {
             game,
             cost: res.cost,
             cards: res.cards.map(cardSummary),
+            // An id the caller sent that came back under another id (other capitals, another id of the same card).
+            aliases: Object.keys(res.aliases).length ? res.aliases : undefined,
             notFound: res.notFound.length ? res.notFound : undefined,
             invalid: res.invalid.length ? res.invalid.map((x) => prune({ id: x.id, error: x.error, tryRoute: x.didYouMean ?? undefined })) : undefined,
             failed: res.failed.length ? { ids: res.failed.map((x) => x.id), note: 'Temporarily unavailable: retry these ids.' } : undefined,

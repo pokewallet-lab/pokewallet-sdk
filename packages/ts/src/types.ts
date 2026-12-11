@@ -221,7 +221,9 @@ export type CardOptions = { lang?: string }
  */
 export interface CardsResult {
   cards: Card[]
-  /** Valid ids that match no card (charged, like a single card that is not found). */
+  /** Each id you sent that differs from the `id` of the card returned (other capitals, another id of the same card) → that `id`. */
+  aliases: Record<string, string>
+  /** Valid ids that match no card, as sent (charged, like a single card that is not found). */
   notFound: string[]
   /** Ids that are not card ids of this game; `didYouMean` is the route of the game they belong to. */
   invalid: { id: string; error: string; didYouMean: string | null }[]

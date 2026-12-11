@@ -8,6 +8,7 @@ export function normalizeCards(body: unknown, toCard: (raw: unknown) => Card): C
   const cards = arr(b.data).map(toCard)
   return {
     cards,
+    aliases: Object.fromEntries(Object.entries(rec(b.aliases)).filter((e): e is [string, string] => typeof e[1] === 'string')),
     notFound: arr(b.not_found).map(str).filter((v): v is string => v !== null),
     invalid: arr(b.invalid).map((x) => {
       const r = rec(x)

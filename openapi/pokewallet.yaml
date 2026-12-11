@@ -291,7 +291,9 @@ paths:
 
         **Cost:** one request of quota per card returned and per id in `not_found`, as a single card that is
         not found (`meta.cost`, `X-Request-Cost`); `invalid` and `failed` are not charged. The same card
-        written with different capitals counts once, and comes back with its canonical id. The whole batch must fit in the remaining hourly and daily
+        asked twice (other capitals, or two of its ids) is returned and charged once; `aliases` maps each
+        id you sent to the card's `id` when they differ. `not_found` and `invalid` list ids exactly as sent.
+        Over about 50 ids prefer the POST: some proxies cut URLs at 8 KB. The whole batch must fit in the remaining hourly and daily
         quota, otherwise nothing runs and the answer is 429 with `cost_required` and `remaining`.
         `HEAD` runs nothing and costs 0.
       parameters:
@@ -308,6 +310,7 @@ paths:
               schema: { $ref: '#/components/schemas/BatchCardsResponse' }
         '400': { $ref: '#/components/responses/BatchBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/BatchTooLarge' }
         '429': { $ref: '#/components/responses/BatchTooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
     post:
@@ -343,6 +346,7 @@ paths:
               schema: { $ref: '#/components/schemas/BatchCardsResponse' }
         '400': { $ref: '#/components/responses/BatchBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/BatchTooLarge' }
         '429': { $ref: '#/components/responses/BatchTooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /cards/{id}:
@@ -560,7 +564,9 @@ paths:
 
         **Cost:** one request of quota per card returned and per id in `not_found`, as a single card that is
         not found (`meta.cost`, `X-Request-Cost`); `invalid` and `failed` are not charged. The same card
-        written with different capitals counts once, and comes back with its canonical id. The whole batch must fit in the remaining hourly and daily
+        asked twice (other capitals, or two of its ids) is returned and charged once; `aliases` maps each
+        id you sent to the card's `id` when they differ. `not_found` and `invalid` list ids exactly as sent.
+        Over about 50 ids prefer the POST: some proxies cut URLs at 8 KB. The whole batch must fit in the remaining hourly and daily
         quota, otherwise nothing runs and the answer is 429 with `cost_required` and `remaining`.
         `HEAD` runs nothing and costs 0.
       parameters:
@@ -576,6 +582,7 @@ paths:
               schema: { $ref: '#/components/schemas/OpBatchCardsResponse' }
         '400': { $ref: '#/components/responses/BatchBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/BatchTooLarge' }
         '429': { $ref: '#/components/responses/BatchTooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
     post:
@@ -610,6 +617,7 @@ paths:
               schema: { $ref: '#/components/schemas/OpBatchCardsResponse' }
         '400': { $ref: '#/components/responses/BatchBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/BatchTooLarge' }
         '429': { $ref: '#/components/responses/BatchTooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /op/cards/{id}:
@@ -859,7 +867,9 @@ paths:
 
         **Cost:** one request of quota per card returned and per id in `not_found`, as a single card that is
         not found (`meta.cost`, `X-Request-Cost`); `invalid` and `failed` are not charged. The same card
-        written with different capitals counts once, and comes back with its canonical id. The whole batch must fit in the remaining hourly and daily
+        asked twice (other capitals, or two of its ids) is returned and charged once; `aliases` maps each
+        id you sent to the card's `id` when they differ. `not_found` and `invalid` list ids exactly as sent.
+        Over about 50 ids prefer the POST: some proxies cut URLs at 8 KB. The whole batch must fit in the remaining hourly and daily
         quota, otherwise nothing runs and the answer is 429 with `cost_required` and `remaining`.
         `HEAD` runs nothing and costs 0.
       parameters:
@@ -876,6 +886,7 @@ paths:
               schema: { $ref: '#/components/schemas/BatchCardsResponse' }
         '400': { $ref: '#/components/responses/BatchBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/BatchTooLarge' }
         '429': { $ref: '#/components/responses/BatchTooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
     post:
@@ -911,6 +922,7 @@ paths:
               schema: { $ref: '#/components/schemas/BatchCardsResponse' }
         '400': { $ref: '#/components/responses/BatchBadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/BatchTooLarge' }
         '429': { $ref: '#/components/responses/BatchTooManyRequests' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /{game}/cards/{id}:
@@ -979,8 +991,11 @@ components:
     RequestCost:
       description: Quota units this request used. Multi-card routes only (one per card returned and per id not found).
       schema: { type: integer }
+    BatchRetryAfter:
+      description: Seconds until the hourly or daily quota resets (UTC), on the multi-card 429.
+      schema: { type: integer }
     RetryAfter:
-      description: Seconds to wait. Present only on 503 (values 5 or 3600), never on 429.
+      description: Seconds to wait. Present on 503 (values 5 or 3600); on 429 only for multi-card requests (see BatchRetryAfter).
       schema: { type: integer }
 
   parameters:
@@ -1094,7 +1109,13 @@ components:
               - type: object
                 properties:
                   max_batch: { type: integer, description: Most ids this account can send in one request. }
+    BatchTooLarge:
+      description: The JSON body is larger than 64 KB (100 ids take about 12 KB). Nothing runs.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
     BatchTooManyRequests:
+      headers: { Retry-After: { $ref: '#/components/headers/BatchRetryAfter' } }
       description: |
         The batch does not fit in the remaining quota: nothing ran and nothing was charged. Send fewer ids or
         wait for the reset. When the hourly or daily limit is already exhausted, the answer is the usual
@@ -1172,9 +1193,13 @@ components:
 
     BatchCardsResponse:
       type: object
-      required: [success, data, not_found, invalid, failed, meta]
+      required: [success, data, aliases, not_found, invalid, failed, meta]
       properties:
         success: { type: boolean }
+        aliases:
+          type: object
+          description: Each id you sent that differs from the `id` of the card returned → that `id`. Empty when every id came back as sent.
+          additionalProperties: { type: string }
         data: { type: array, items: { $ref: '#/components/schemas/Card' } }
         not_found: { type: array, items: { type: string }, description: 'Ids that match no card. Charged, like a single card that is not found.' }
         invalid: { type: array, items: { $ref: '#/components/schemas/BatchInvalid' } }
@@ -1182,9 +1207,13 @@ components:
         meta: { $ref: '#/components/schemas/BatchMeta' }
     OpBatchCardsResponse:
       type: object
-      required: [success, data, not_found, invalid, failed, meta]
+      required: [success, data, aliases, not_found, invalid, failed, meta]
       properties:
         success: { type: boolean }
+        aliases:
+          type: object
+          description: Each id you sent that differs from the `id` of the card returned → that `id`. Empty when every id came back as sent.
+          additionalProperties: { type: string }
         data: { type: array, items: { $ref: '#/components/schemas/OpCardDetail' } }
         not_found: { type: array, items: { type: string }, description: 'Ids that match no card. Charged, like a single card that is not found.' }
         invalid: { type: array, items: { $ref: '#/components/schemas/BatchInvalid' } }
