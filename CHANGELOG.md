@@ -2,7 +2,7 @@
 
 Changes to the TypeScript SDK, the Python SDK and the MCP server. The full notes of each version are on the [Releases page](https://github.com/pokewallet-lab/pokewallet-sdk/releases).
 
-## Unreleased
+## 0.2.0
 
 Requires the API release that serves `/cards?ids=`; against an older API the call fails.
 

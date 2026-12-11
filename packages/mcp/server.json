@@ -3,7 +3,7 @@
   "name": "io.pokewallet/mcp",
   "title": "PokéWallet",
   "description": "Card prices and data for Pokémon, One Piece and 10 more TCGs, from TCGplayer and Cardmarket.",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "websiteUrl": "https://pokewallet.io/developers/mcp",
   "repository": {
     "url": "https://github.com/pokewallet-lab/pokewallet-sdk",
