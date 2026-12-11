@@ -161,6 +161,7 @@ Three worlds with the same methods: `pw.pokemon`, `pw.onepiece`, and `pw.games.<
 | `search(q, {page, limit, lang})` | `search(q, page=, limit=, lang=)` | one page of cards with prices | free |
 | `searchAll(q, {limit, maxItems})` | `search_all(...)` | iterator over every result | free |
 | `card(id, {lang})` | `card(id, lang=)` | one card | free |
+| `cards(ids, {lang})` | not yet | several cards of one world in one request: `cards`, `aliases` (id sent → id of the card returned, when they differ), `notFound`, `invalid` (with `didYouMean`), `failed`, `cost`, `maxBatch`. Up to your plan's batch size (Free and Early Access 25, Pro 50, Ultra, Business and trial 100); costs one request per card returned and per id not found | free |
 | `sets({language})` | `sets(language=)` | all sets | free |
 | `set(code, {page, limit, lang})` | `set(code, page=, limit=, lang=)` | one page of a set's cards | free |
 | `setCards(code, {limit, maxItems})` | `set_cards(...)` | iterator over a whole set | free |
